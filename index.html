@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Scanner & Formulaire Médecin</title>
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -36,7 +36,8 @@
             background: #fafafa;
             border: 2px dashed #cbd5e1;
             border-radius: 8px;
-            overflow: hidden;
+            padding: 10px;
+            box-sizing: border-box;
         }
         .form-group {
             margin-bottom: 15px;
@@ -95,6 +96,15 @@
             margin-top: 5px;
         }
         .btn-secondary:hover { background-color: #4a5568; }
+        #camera-error {
+            color: #e53e3e;
+            background: #fff5f5;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #fed7d7;
+            margin-top: 10px;
+            font-size: 14px;
+        }
     </style>
 </head>
 <body>
@@ -103,6 +113,7 @@
     <div id="scan-section">
         <h2>Scanner un QR Code</h2>
         <div id="reader"></div>
+        <div id="camera-error" class="hidden"></div>
     </div>
 
     <div id="form-section" class="hidden">
@@ -135,7 +146,7 @@
 
             <div class="form-group">
                 <label for="address">Adresse du Cabinet</label>
-                <textarea id="address" required placeholder="Rue, Ville, Code postal..."></textarea>
+                <textarea id="address" required placeholder="Rue, Ville..."></textarea>
             </div>
 
             <div class="form-group">
@@ -167,9 +178,8 @@
 <script>
     let html5QrcodeScanner;
 
-    // Fonction pour générer un mot de passe aléatoire de 10 caractères
     function generatePassword() {
-        const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$";
+        const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         let password = "";
         for (let i = 0; i < 10; i++) {
             password += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -177,27 +187,90 @@
         document.getElementById('password').value = password;
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    // Initialisation sécurisée
+    window.addEventListener('load', () => {
         const urlParams = new URLSearchParams(window.location.search);
         const qrId = urlParams.get('qr_id');
 
         if (qrId) {
             openForm(qrId);
         } else {
-            startScanner();
+            // Petit délai pour s'assurer que la bibliothèque est bien instanciée
+            setTimeout(startScanner, 300);
         }
     });
 
     function startScanner() {
+        document.getElementById('camera-error').classList.add('hidden');
+        
+        // Configuration simplifiée et plus stable
         html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
             fps: 10, 
-            qrbox: { width: 250, height: 250 } 
-        });
-        html5QrcodeScanner.render(onScanSuccess);
+            qrbox: 250,
+            rememberLastUsedCamera: true
+        }, false);
+        
+        html5QrcodeScanner.render(onScanSuccess, onScanFailure);
     }
 
     function onScanSuccess(decodedText, decodedResult) {
         let qrId = decodedText;
         try {
             const url = new URL(decodedText);
-            const id
+            const idFromUrl = url.searchParams.get('qr_id');
+            if(idFromUrl) qrId = idFromUrl;
+        } catch (e) {}
+
+        if (html5QrcodeScanner) {
+            html5QrcodeScanner.clear().then(() => {
+                openForm(qrId);
+            }).catch(err => {
+                console.error("Erreur arrêt caméra:", err);
+                openForm(qrId); // On ouvre quand même le formulaire au cas où
+            });
+        } else {
+            openForm(qrId);
+        }
+    }
+
+    function onScanFailure(error) {
+        // Mode silencieux pour éviter de saturer la console pendant la recherche de QR code
+    }
+
+    function openForm(id) {
+        document.getElementById('qr_number').value = id;
+        generatePassword();
+        document.getElementById('scan-section').classList.add('hidden');
+        document.getElementById('form-section').classList.remove('hidden');
+    }
+
+    function resetScanner() {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        document.getElementById('form-section').classList.add('hidden');
+        document.getElementById('scan-section').classList.remove('hidden');
+        document.getElementById('doctor-form').reset();
+        startScanner();
+    }
+
+    document.getElementById('doctor-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const data = {
+            qr_number: document.getElementById('qr_number').value,
+            nom: document.getElementById('lastname').value,
+            prenom: document.getElementById('firstname').value,
+            email: document.getElementById('email').value,
+            telephone: document.getElementById('phone').value,
+            adresse: document.getElementById('address').value,
+            specialite: document.getElementById('specialty').value,
+            mot_de_passe: document.getElementById('password').value
+        };
+
+        console.log("Données collectées :", data);
+        alert(`Médecin enregistré avec succès !\nID QR : ${data.qr_number}`);
+        
+        resetScanner();
+    });
+</script>
+</body>
+</html>
