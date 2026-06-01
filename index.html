@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner & Formulaire Médecin</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fb;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            max-width: 500px;
+            width: 100%;
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+        }
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .hidden { display: none !important; }
+        #reader {
+            width: 100%;
+            background: #fafafa;
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #4a5568;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+        textarea {
+            resize: vertical;
+            height: 60px;
+            font-family: inherit;
+        }
+        input[readonly] {
+            background-color: #edf2f7;
+            cursor: not-allowed;
+        }
+        .password-container {
+            display: flex;
+            gap: 5px;
+        }
+        .btn-regen {
+            width: auto;
+            padding: 0 10px;
+            background-color: #4a5568;
+            font-size: 12px;
+            margin-top: 0;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        button:hover { background-color: #2b6cb0; }
+        .btn-secondary {
+            background-color: #718096;
+            margin-top: 5px;
+        }
+        .btn-secondary:hover { background-color: #4a5568; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="scan-section">
+        <h2>Scanner un QR Code</h2>
+        <div id="reader"></div>
+    </div>
+
+    <div id="form-section" class="hidden">
+        <h2>Informations Médecin</h2>
+        <form id="doctor-form">
+            <div class="form-group">
+                <label for="qr_number">Numéro du QR Code</label>
+                <input type="text" id="qr_number" name="qr_number" readonly>
+            </div>
+            
+            <div class="form-group">
+                <label for="lastname">Nom</label>
+                <input type="text" id="lastname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="firstname">Prénom</label>
+                <input type="text" id="firstname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" required>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Numéro de Téléphone</label>
+                <input type="tel" id="phone" required>
+            </div>
+
+            <div class="form-group">
+                <label for="address">Adresse du Cabinet</label>
+                <textarea id="address" required placeholder="Rue, Ville, Code postal..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="specialty">Spécialité du Médecin</label>
+                <select id="specialty" required>
+                    <option value="">Sélectionner une spécialité</option>
+                    <option value="Cardiologie">Cardiologie</option>
+                    <option value="Dermatologie">Dermatologie</option>
+                    <option value="Généraliste">Généraliste</option>
+                    <option value="Pédiatrie">Pédiatrie</option>
+                    <option value="Ophtalmologie">Ophtalmologie</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Mot de passe (Généré automatiquement)</label>
+                <div class="password-container">
+                    <input type="text" id="password" required>
+                    <button type="button" class="btn-regen" onclick="generatePassword()">Régénérer</button>
+                </div>
+            </div>
+
+            <button type="submit">Valider et Enregistrer</button>
+            <button type="button" class="btn-secondary" onclick="resetScanner()">Scanner à nouveau</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    let html5QrcodeScanner;
+
+    // Fonction pour générer un mot de passe aléatoire de 10 caractères
+    function generatePassword() {
+        const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$";
+        let password = "";
+        for (let i = 0; i < 10; i++) {
+            password += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        document.getElementById('password').value = password;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const qrId = urlParams.get('qr_id');
+
+        if (qrId) {
+            openForm(qrId);
+        } else {
+            startScanner();
+        }
+    });
+
+    function startScanner() {
+        html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+            fps: 10, 
+            qrbox: { width: 250, height: 250 } 
+        });
+        html5QrcodeScanner.render(onScanSuccess);
+    }
+
+    function onScanSuccess(decodedText, decodedResult) {
+        let qrId = decodedText;
+        try {
+            const url = new URL(decodedText);
+            const id
